@@ -1,0 +1,46 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: node scripts/certify.ts 150
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Same climbs in three browser engines
+        run: node scripts/parity.mjs chromium firefox webkit
+      - name: Play the game in a browser
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        with: { name: site, path: dist, include-hidden-files: true }
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.go.outputs.page_url }}" }
+    steps:
+      - name: Is GitHub Pages switched on?
+        id: pages
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then echo "on=yes" >> "$GITHUB_OUTPUT"; else echo "::notice::Pages is off. Turn it on in Settings, Pages, Source: GitHub Actions, then run this workflow again."; fi
+      - if: steps.pages.outputs.on == 'yes'
+        uses: actions/download-artifact@v4
+        with: { name: site, path: dist }
+      - if: steps.pages.outputs.on == 'yes'
+        uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - if: steps.pages.outputs.on == 'yes'
+        id: go
+        uses: actions/deploy-pages@v4
