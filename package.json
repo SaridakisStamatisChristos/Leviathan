@@ -1,0 +1,30 @@
+{
+  "name": "leviathan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Type a name. Climb the living mountain it becomes.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --serve",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "certify": "node scripts/certify.ts",
+    "e2e": "node scripts/e2e.mjs",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.188.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2"
+  }
+}
