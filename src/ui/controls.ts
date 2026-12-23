@@ -2,7 +2,7 @@
 export interface Intent { mx: number; my: number; yaw: number; pitch: number; brace: boolean; jump: boolean; hook: boolean; pause: boolean }
 export class Controls {
   touch = matchMedia('(pointer: coarse)').matches; sens = 1; invert = false; toggleBrace = false; active = false;
-  private keys = new Set<string>(); private yaw = 0; private pitch = 0; private taps = { jump: false, hook: false, pause: false }; private braceBtn = false; private latched = false; private mouseBrace = false; private locked = false;
+  private keys = new Set<string>(); private yaw = 0; private pitch = 0; private taps = { jump: false, hook: false, pause: false }; private braceBtn = false; private latched = false; private mouseBrace = false; private locked = false; private lockedAt = -1e9;
   private stick = { id: -1, x0: 0, y0: 0, x: 0, y: 0 }; private look = new Map<number, { x: number; y: number }>(); private pad = { jump: false, hook: false, pause: false }; onTouch: () => void = () => {};
   private canvas: HTMLElement; private root: HTMLElement; private knob: HTMLElement; private base: HTMLElement;
   constructor(canvas: HTMLElement, root: HTMLElement) {
@@ -21,10 +21,12 @@ export class Controls {
       if (e.button === 0) this.taps.hook = true; if (e.button === 2) { this.mouseBrace = true; if (this.toggleBrace) this.latched = !this.latched; }
     });
     addEventListener('mouseup', (e) => { if (e.button === 2) this.mouseBrace = false; }); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('mousemove', (e) => { if (this.active && document.pointerLockElement === canvas) { this.yaw += e.movementX * 0.0023 * this.sens; this.pitch -= e.movementY * 0.0021 * this.sens * (this.invert ? -1 : 1); } });
+    addEventListener('mousemove', (e) => { // Capturing the pointer can report the jump to its new position as movement. Drop that, and any later spike.
+      if (performance.now() - this.lockedAt < 120 || Math.abs(e.movementX) + Math.abs(e.movementY) > 400) return;
+      if (this.active && document.pointerLockElement === canvas) { this.yaw += e.movementX * 0.0023 * this.sens; this.pitch -= e.movementY * 0.0021 * this.sens * (this.invert ? -1 : 1); } });
     document.addEventListener('pointerlockchange', () => {
       // Only losing a lock we actually held means "pause"; our own releases arrive late and must be ignored.
-      if (document.pointerLockElement) this.locked = this.active; else { if (this.locked && this.active && !this.touch) this.taps.pause = true; this.locked = false; }
+      if (document.pointerLockElement) { this.locked = this.active; this.lockedAt = performance.now(); } else { if (this.locked && this.active && !this.touch) this.taps.pause = true; this.locked = false; }
     });
     const start = (e: TouchEvent) => {
       if (!this.active) return; if (!this.touch) { this.touch = true; this.onTouch(); } e.preventDefault();
