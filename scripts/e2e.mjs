@@ -11,7 +11,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME || un
 const problems = [];
 async function page(o = {}) {
   const c = await browser.newContext({ viewport: { width: 640, height: 360 }, permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true, ...o }), p = await c.newPage();
-  p.on('pageerror', (e) => problems.push(String(e.stack ?? e))); p.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/ReadPixels|AudioContext|powerPreference|GPU stall/.test(m.text()) && !(!gpu && /No available adapters|WebGPU is not available/.test(m.text())))) problems.push(m.text().slice(0, 600)); }); return p;
+  p.on('pageerror', (e) => problems.push(String(e.stack ?? e))); p.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/ReadPixels|AudioContext|powerPreference|GPU stall|GL Driver Message \(OpenGL, Performance/.test(m.text()) && !(!gpu && /No available adapters|WebGPU is not available/.test(m.text())))) problems.push(m.text().slice(0, 600)); }); return p;
 }
 const until = (p, phase) => p.waitForFunction((f) => window.leviathan?.game.phase === f, phase, { timeout: 180000 });
 const hold = (p) => p.evaluate(() => { leviathan.hold(true); leviathan.stage.renderer.setPixelRatio(1); document.getElementById('load').style.display = 'none'; });
