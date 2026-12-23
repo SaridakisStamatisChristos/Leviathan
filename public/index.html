@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Leviathan</title>
+<meta name="description" content="Type a name. Climb the living mountain it becomes.">
+<meta name="theme-color" content="#0d1a20">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="Leviathan"><meta property="og:description" content="Type a name. Climb the living mountain it becomes.">
+<link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg"><link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css?v=%BUILD%">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="The climb"></canvas>
+
+<div id="hud" hidden>
+  <div class="top"><div class="who"><b id="h-title"></b><span id="h-zone"></span></div><div class="time"><b id="h-time">0:00</b><span id="h-par"></span></div><button id="b-pause" class="icon" aria-label="Pause"><i></i><i></i></button></div>
+  <canvas id="map" aria-hidden="true"></canvas>
+  <div id="rival" hidden><span id="r-name"></span><div><i id="r-bar"></i></div></div>
+  <svg id="grip" viewBox="-30 -30 60 60" aria-hidden="true"><circle r="24"/><circle id="grip-arc" r="24" pathLength="100" stroke-dasharray="100 100"/></svg>
+  <svg id="ring" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="13"/><path d="M0-19v7M0 19v-7M-19 0h7M19 0h-7"/></svg>
+  <div id="mark"><i></i><span></span></div>
+  <div id="warn" role="status" aria-live="assertive"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="hint" role="status" aria-live="polite"></div>
+</div>
+<div id="touch"><div class="stick"><div class="knob"></div></div><button data-act="brace">Brace</button><button data-act="hook">Hook</button><button data-act="jump">Jump</button></div>
+
+<main id="title" class="screen" hidden>
+  <header><h1>Leviathan</h1><p>Type a name. Climb the living mountain it becomes.</p></header>
+  <form id="f-name" autocomplete="off">
+    <label for="name">Name of the beast</label>
+    <div class="row"><input id="name" maxlength="70" placeholder="your name, your city, your cat" enterkeyhint="go" spellcheck="false" autocapitalize="words"><button class="go">Wake it</button></div>
+    <p id="name-err" class="err" aria-live="polite"></p>
+  </form>
+  <nav>
+    <button id="b-daily"><b>Today’s beast</b><span id="daily-left"></span></button>
+    <button id="b-duel"><b>Duel a friend</b><span>Two names, one link</span></button>
+    <button id="b-best"><b>Bestiary</b><span id="best-count"></span></button>
+    <button id="b-set"><b>Settings</b><span id="gfx"></span></button>
+  </nav>
+  <p id="now" class="now"></p>
+</main>
+
+<section id="intro" class="screen low" hidden><p id="i-kind"></p><h2 id="i-title"></h2><p id="i-epi"></p><p id="i-note" class="dim"></p></section>
+
+<section id="choice" class="screen mid" hidden>
+  <h2>The heart is under your hands</h2><p>It has stopped fighting you. What do you do?</p>
+  <div class="fates"><button data-end="slay"><b>Kill it</b><span>End the beast and let the sea have it</span></button><button data-end="tame"><b>Tame it</b><span>It will catch you once on later climbs</span></button><button data-end="wake"><b>Wake it</b><span>It was only ever dreaming</span></button></div>
+</section>
+<button id="b-skip" hidden>Skip</button>
+
+<section id="result" class="screen low" hidden>
+  <h2 id="r-title"></h2><p id="r-line"></p>
+  <dl><div><dt>Time</dt><dd id="r-time"></dd></div><div><dt>Guide</dt><dd id="r-par"></dd></div><div><dt>Falls</dt><dd id="r-falls"></dd></div><div><dt>Echoes</dt><dd id="r-echo"></dd></div></dl>
+  <p id="r-note" class="dim"></p>
+  <div class="acts"><button id="b-share" class="go">Challenge a friend</button><button id="b-card">Save postcard</button><button id="b-again">Climb again</button><button id="b-home">Another beast</button></div>
+</section>
+
+<dialog id="d-pause"><h2>Paused</h2><div class="acts col"><button id="p-go" class="go">Keep climbing</button><button id="p-again">Start this beast again</button><button id="p-set">Settings</button><button id="p-home">Leave</button></div>
+  <h3>Controls</h3><table><tr><td>Move, look</td><td>WASD and mouse</td><td>left thumb, drag right</td></tr><tr><td>Climb</td><td colspan="2">walk into any wall</td></tr><tr><td>Jump, lunge</td><td>Space</td><td>Jump</td></tr><tr><td>Hook, let go</td><td>click or E</td><td>Hook</td></tr><tr><td>Brace</td><td>Shift or right button</td><td>hold Brace</td></tr></table></dialog>
+
+<dialog id="d-duel"><form id="f-duel" method="dialog"><h2>Duel a friend</h2><p>Each name grows its own beast. You climb yours, they climb theirs, and every seal you break makes your beast strike the other.</p><label for="d-a">Your name</label><input id="d-a" maxlength="32" required><label for="d-b">Their name</label><input id="d-b" maxlength="32" required><p id="duel-err" class="err" aria-live="polite"></p><div class="acts"><button class="go" value="ok">Begin</button><button type="button" data-close>Cancel</button></div></form></dialog>
+
+<dialog id="d-best"><h2>Bestiary</h2><p id="best-say" class="dim"></p><ul id="best-list"></ul><div class="acts"><button id="x-link">Copy as link</button><button id="x-file">Save as file</button><button id="x-in">Load a file</button><button data-close>Close</button></div><input id="x-pick" type="file" accept=".json,application/json" hidden><p class="dim">Beasts are kept in this browser only. Safari can clear them after about a week without a visit, so save a file or link now and then.</p></dialog>
+
+<dialog id="d-set"><h2>Settings</h2>
+  <label>Graphics<select id="s-quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+  <label>Sound<input id="s-vol" type="range" min="0" max="1" step="0.05"></label>
+  <label>Look speed<input id="s-sens" type="range" min="0.3" max="2.5" step="0.1"></label>
+  <label>Ghost to race<select id="s-pacer"><option value="best">My best climb</option><option value="guide">The guide</option><option value="off">None</option></select></label>
+  <label>Invert look<input id="s-invert" type="checkbox"></label>
+  <label>Tap to brace, tap to release<input id="s-toggle" type="checkbox"></label>
+  <label>Camera shake and flashes<input id="s-shake" type="checkbox"></label>
+  <label>Use WebGL instead of WebGPU<input id="s-webgl" type="checkbox"></label>
+  <p id="set-note" class="dim"></p><div class="acts"><button data-close class="go">Done</button></div></dialog>
+
+<dialog id="d-echo"><p id="e-text"></p><div class="acts"><button data-close class="go">Climb on</button></div></dialog>
+<div id="load" role="status"><b id="l-text">Waking the sea</b><i></i></div>
+<div id="note" role="status" aria-live="polite"></div>
+<noscript>Leviathan needs JavaScript.</noscript>
+<script type="module" src="main.js?v=%BUILD%"></script>
+</body>
+</html>

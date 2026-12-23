@@ -27,18 +27,19 @@ export interface Climber {
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
   stamina: number; spent: boolean;
   mode: Mode; anchor: number; hookAge: number; cool: number; air: number; lost: number; shaken: number;
-  shrine: number; relics: number; seals: number; channel: number; falls: number; hooks: number; best: number; done: boolean;
+  shrine: number; relics: number; seals: number; channel: number; falls: number; hooks: number; best: number; done: boolean; rescued: boolean; sx: number; sy: number; sz: number;
   /** Unit "up" and contact normal in body space, for camera and animation. */
   ux: number; uy: number; uz: number; nx: number; ny: number; nz: number; height: number;
 }
-export interface World { beast: Beast; strikes: readonly number[] }
+/** `rescue`: a tamed beast swims nearby and will catch one fall. Part of the rules, so ghosts carry it. */
+export interface World { beast: Beast; strikes: readonly number[]; rescue?: boolean }
 
 export function spawn(w: World): Climber {
   const s = w.beast.shrines[0]!;
   return {
     tick: 0, x: fix(s.x), y: fix(s.y + 0.4), z: fix(s.z), vx: 0, vy: 0, vz: 0, stamina: 100, spent: false,
     mode: 'air', anchor: -1, hookAge: 0, cool: 0, air: 0, lost: 0, shaken: 0,
-    shrine: 0, relics: 0, seals: 0, channel: 0, falls: 0, hooks: 0, best: s.z, done: false, ux: 0, uy: 1, uz: 0, nx: 0, ny: 1, nz: 0, height: 9,
+    shrine: 0, relics: 0, seals: 0, channel: 0, falls: 0, hooks: 0, best: s.z, done: false, rescued: false, sx: fix(s.x), sy: fix(s.y + 0.4), sz: fix(s.z), ux: 0, uy: 1, uz: 0, nx: 0, ny: 1, nz: 0, height: 9,
   };
 }
 const fix = (v: number) => Math.round(v * FIX) / FIX;
@@ -82,12 +83,12 @@ export function step(w: World, c: Climber, inp: Input): Motion {
   if (c.cool > 0) c.cool--;
 
   if (c.mode === 'lost') {
-    const s = b.shrines[c.shrine]!;
+    const caught = c.sz >= 0, s = caught ? { x: c.sx, y: c.sy, z: c.sz } : b.shrines[c.shrine]!;
     if (c.lost > 0) { c.lost--; return m; }
     footingAt(g, b.sk, s.z, t, m, foot);
     if (foot.height + s.x * foot.ux + s.y * foot.uy < 1.5) return m; // wait for the beast to surface
     c.x = fix(s.x); c.y = fix(s.y + 0.5); c.z = fix(s.z); c.vx = c.vy = c.vz = 0;
-    c.stamina = 100; c.spent = false; c.mode = 'air'; c.air = 0; c.shaken = 0; c.anchor = -1;
+    c.stamina = 100; c.spent = false; c.mode = 'air'; c.air = 0; c.shaken = 0; c.anchor = -1; c.sx = c.x; c.sy = c.y; c.sz = c.z;
     return m;
   }
 
@@ -148,14 +149,14 @@ export function step(w: World, c: Climber, inp: Input): Motion {
       wish[0] -= k * (ux + nx); wish[1] -= k * (uy + ny); wish[2] -= k * (uz + nz);
     }
     if (swim) {
-      if (c.mode === 'air' && vx * ux + vy * uy + vz * uz < -24) return drown(c, m);
+      if (c.mode === 'air' && vx * ux + vy * uy + vz * uz < -24) return drown(w, c, m);
       c.mode = 'swim'; drain = 7;
       const rise = clamp(-height * 5, 0, 16) - (vx * ux + vy * uy + vz * uz) * 3;
       const drag = 1 - 2.4 * TICK;
       vx = vx * drag + (ux * rise + wish[0] * 14) * TICK; vy = vy * drag + (uy * rise + wish[1] * 14) * TICK; vz = vz * drag + (uz * rise + wish[2] * 14) * TICK;
       if (d < 0) { x -= nx * d; y -= ny * d; z -= nz * d; }
       if (inp.jump && d < 1.5) { vx += (nx * 2 + ux * 7); vy += (ny * 2 + uy * 7); vz += (nz * 2 + uz * 7); }
-      if (c.stamina <= 0 || d > 60) return drown(c, m);
+      if (c.stamina <= 0 || d > 60) return drown(w, c, m);
     } else if (touching) {
       if (d < 0.32 && !onProp) { x -= nx * d; y -= ny * d; z -= nz * d; }
       const walkable = nu > WALK_COS, shake = m.shake;
@@ -234,10 +235,11 @@ export function step(w: World, c: Climber, inp: Input): Motion {
   c.nx = nx; c.ny = ny; c.nz = nz;
   if (c.z > c.best) c.best = c.z;
 
-  if (height < -30 || surf.d > 75) return drown(c, m);
+  if (height < -30 || surf.d > 75) return drown(w, c, m);
   if (c.mode === 'ground' || c.mode === 'climb') {
     const next = b.shrines[c.shrine + 1];
     if (next && c.mode === 'ground' && c.z > next.z - 5) c.shrine++;
+    if (c.mode === 'ground' && m.shake === 0 && m.roll === 0 && height > 4) { c.sx = c.x; c.sy = c.y; c.sz = c.z; }
   }
   for (let i = 0; i < b.relics.length; i++) {
     const q = b.relics[i]!;
@@ -256,8 +258,9 @@ export function step(w: World, c: Climber, inp: Input): Motion {
   if (c.seals === (1 << b.seals.length) - 1 && (h.x - c.x) ** 2 + (h.y - c.y) ** 2 + (h.z - c.z) ** 2 < HEART_REACH * HEART_REACH && c.mode !== 'hook') c.done = true;
   return m;
 }
-function drown(c: Climber, m: Motion): Motion {
-  c.mode = 'lost'; c.lost = 130; c.falls++; c.vx = c.vy = c.vz = 0; c.anchor = -1; return m;
+function drown(w: World, c: Climber, m: Motion): Motion {
+  if (w.rescue && !c.rescued) { c.rescued = true; c.lost = 50; } else { c.lost = 130; c.falls++; c.sx = c.sy = 0; c.sz = -1; }
+  c.mode = 'lost'; c.vx = c.vy = c.vz = 0; c.anchor = -1; return m;
 }
 export function gridAt(b: Beast, z: number, th: number): number {
   let j = Math.round(th * (192 / TAU)); j = ((j % 192) + 192) % 192;
@@ -266,6 +269,6 @@ export function gridAt(b: Beast, z: number, th: number): number {
 /** Integer digest of the climber: equal digests mean equal climbs. */
 export function digest(c: Climber): number {
   let h = 0x811c9dc5;
-  for (const v of [c.tick, c.x * FIX, c.y * FIX, c.z * FIX, c.vx * FIX, c.vy * FIX, c.vz * FIX, c.stamina * FIX, c.shrine, c.falls, c.relics, c.seals]) h = Math.imul(h ^ (v | 0), 0x01000193) ^ (h >>> 15);
+  for (const v of [c.tick, c.x * FIX, c.y * FIX, c.z * FIX, c.vx * FIX, c.vy * FIX, c.vz * FIX, c.stamina * FIX, c.shrine, c.falls, c.relics, c.seals, c.rescued ? 1 : 0]) h = Math.imul(h ^ (v | 0), 0x01000193) ^ (h >>> 15);
   return h >>> 0;
 }

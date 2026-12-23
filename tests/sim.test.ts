@@ -5,7 +5,7 @@ import { newSurface, sampleRadius, surfaceAt } from '../src/sim/beast.ts';
 import { digest, FIX, spawn, step } from '../src/sim/climber.ts';
 import { nameKey } from '../src/sim/genome.ts';
 import { eventAt, makeSkeleton, motionAt, NODES, toWorld, writePose, footingAt, shakeIn } from '../src/sim/pose.ts';
-import { Player } from '../src/sim/replay.ts';
+import { Player, Recorder } from '../src/sim/replay.ts';
 import { replay } from '../src/sim/ghost.ts';
 import { beastOf, proven } from './helpers.ts';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -76,6 +76,16 @@ test('nobody stands through a shake without bracing', () => {
     for (let i = 0; i < 330; i++) { step(w, c, { heading: 0, brace, jump: false, hook: -1 }); if (i > 180 && c.mode === 'air') thrown = true; }
     assert.equal(thrown, !brace);
   }
+});
+test('a tamed companion catches exactly one fall, and the replay agrees', () => {
+  const { beast } = proven('stamatis'), run = (rescue: boolean) => {
+    const w = { beast, strikes: [], rescue }, c = spawn(w), rec = new Recorder();
+    // Walk off the flank twice.
+    for (let i = 0; i < 9000 && c.falls + Number(c.rescued) < 2; i++) { const inp = { heading: 13, brace: false, jump: i % 50 === 0, hook: -1 }; rec.push(inp); step(w, c, inp); }
+    return { c, log: rec.finish() };
+  };
+  const a = run(true), b = run(false); assert.deepEqual([a.c.rescued, a.c.falls, b.c.rescued, b.c.falls], [true, 1, false, 2]);
+  const w = { beast, strikes: [], rescue: true }, c = spawn(w), p = new Player(a.log); while (!p.over) step(w, c, p.next()); assert.equal(digest(c), digest(a.c));
 });
 test('golden digests: these change only when the game rules change', () => {
   const golden = JSON.parse(readFileSync('tests/golden.json', 'utf8')) as Record<string, [number, number, number]>;

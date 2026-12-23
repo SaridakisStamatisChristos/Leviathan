@@ -27,8 +27,8 @@ export class TrackRecorder {
   }
 }
 /** Replays the inputs through the real rules. `verified` means the climb reached the heart with the claimed digest. */
-export function replay(beast: Beast, log: Log, claimed: number, strikes: readonly number[] = []): Track {
-  const w = { beast, strikes }, c = spawn(w), p = new Player(log), r = new TrackRecorder();
+export function replay(beast: Beast, log: Log, claimed: number, strikes: readonly number[] = [], rescue = false): Track {
+  const w = { beast, strikes, rescue }, c = spawn(w), p = new Player(log), r = new TrackRecorder();
   while (!p.over) { step(w, c, p.next()); r.see(c); }
   return r.finish(log.ticks, c.done && digest(c) === claimed);
 }
